@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Canlı Güvenlik Kamerası & Uzaktan İzleme</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #070b14;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+    }
+    .ust-bar {
+      width: 100%;
+      max-width: 920px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .buton-grup { display: flex; gap: 8px; flex-wrap: wrap; }
+    input {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #fff;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+    button {
+      border: none;
+      border-radius: 11px;
+      padding: 9px 14px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      background: #2563eb;
+      color: #fff;
+      transition: transform 0.1s;
+    }
+    button:active { transform: scale(0.96); }
+    .aktif { background: #22c55e; color: #052e16; }
+    .gri { background: #334155; }
+    .kirmizi { background: #ef4444; }
+    .turuncu { background: #f59e0b; color: #1c1917; }
+
+    .kart {
+      width: 100%;
+      max-width: 920px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 20px;
+      padding: 16px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .kart.gorunur { display: flex; }
+
+    .ekran-kutu {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 280px;
+      background: #020617;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video, img.canli-goruntu {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .canli-etiket {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(220, 38, 38, 0.9);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .zaman-etiket {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .uyari-bant {
+      background: #1e293b;
+      border-left: 4px solid #38bdf8;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+    .uyari-bant.alarm {
+      background: #450a0a;
+      border-left-color: #ef4444;
+      color: #fecaca;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="ust-bar">
+    <div style="display:flex; align-items:center; gap:8px;">
+      <strong>🔐 Kamera Oda Kodu:</strong>
+      <input id="oda-kod" type="text" value="alp-cam-01" style="width:125px;" />
+      <button class="gri" onclick="odaKaydet()">Bağlan</button>
+    </div>
+    <div class="buton-grup">
+      <button id="btn-kamera" class="gri" onclick="modSec('kamera')">📹 Kamera Modu (Yayın)</button>
+      <button id="btn-izleyici" class="aktif" onclick="modSec('izleyici')">📱 İzleyici Modu (Telefon)</button>
+    </div>
+  </div>
+
+  <!-- 1. KAMERA MODU (GÖRÜNTÜ GÖNDEREN CİHAZ) -->
+  <div class="kart" id="panel-kamera">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <strong>📹 Canlı Kamera Yayını</strong>
+      <div class="buton-grup">
+        <button onclick="kamerayiBaslat()">▶ Kamerayı Aç</button>
+        <button class="gri" onclick="kameraDegistir()">🔄 Ön / Arka Kamera</button>
+        <button id="btn-hareket" class="gri" onclick="hareketModuDegistir()">👁️ Hareket Algılama: Kapalı</button>
+        <button class="kirmizi" onclick="kamerayiDurdur()">⏹ Durdur</button>
+      </div>
+    </div>
+
+    <div class="ekran-kutu">
+      <div class="canli-etiket">● CANLI YAYIN</div>
+      <video id="video-kaynak" autoplay playsinline muted></video>
+      <div class="zaman-etiket" id="kamera-durum">Kamera bekleniyor...</div>
+    </div>
+
+    <div class="uyari-bant" id="kamera-log">
+      "Kamerayı Aç" butonuna basıp tarayıcı izni verdiğinde görüntü anlık olarak izleyici telefonuna aktarılır.
+    </div>
+    <canvas id="gizli-tuval" style="display:none;"></canvas>
+  </div>
+
+  <!-- 2. İZLEYİCİ MODU (UZAKTAN İZLEYEN TELEFON / BİLGİSAYAR) -->
+  <div class="kart gorunur" id="panel-izleyici">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <strong>📱 Uzaktan Canlı İzleme</strong>
+      <div class="buton-grup">
+        <button class="turuncu" onclick="komutYolla('foto')">📸 Anlık Net Fotoğraf Çek</button>
+        <button class="kirmizi" onclick="komutYolla('siren')">🚨 Kamerada Siren Çaldır</button>
+        <button class="gri" onclick="goruntuIndir()">⬇️ Son Kareyi İndir</button>
+      </div>
+    </div>
+
+    <div class="ekran-kutu">
+      <div class="canli-etiket" id="izleyici-rozet">● CANLI AKIŞ</div>
+      <img id="canli-resim" class="canli-goruntu" alt="Kamera görüntüsü bekleniyor..." />
+      <div class="zaman-etiket" id="izleyici-zaman">Yayın bekleniyor...</div>
+    </div>
+
+    <div class="uyari-bant" id="izleyici-log">
+      Diğer cihazda "Kamera Modu"nu açtığında canlı görüntü otomatik olarak burada görünür.
+    </div>
+  </div>
+
+  <script>
+    const FIREBASE_URL = "https://web-telefon-e61ae-default-rtdb.firebaseio.com";
+    let odaKodu = localStorage.getItem("camOdaKod") || "alp-cam-01";
+    document.getElementById("oda-kod").value = odaKodu;
+
+    let aktifMod = "izleyici";
+    let akis = null;
+    let yayinTimer = null;
+    let izlemeTimer = null;
+    let arkaKamera = true;
+    let hareketAlgilama = false;
+    let oncekiKareVeri = null;
+    let sonKomutId = 0;
+
+    function odaKaydet() {
+      const yeni = document.getElementById("oda-kod").value.trim();
+      if (!yeni) return;
+      odaKodu = yeni;
+      localStorage.setItem("camOdaKod", odaKodu);
+    }
+
+    function modSec(mod) {
+      aktifMod = mod;
+      document.getElementById("panel-kamera").classList.toggle("gorunur", mod === "kamera");
+      document.getElementById("panel-izleyici").classList.toggle("gorunur", mod === "izleyici");
+      document.getElementById("btn-kamera").className = mod === "kamera" ? "aktif" : "gri";
+      document.getElementById("btn-izleyici").className = mod === "izleyici" ? "aktif" : "gri";
+
+      if (mod === "izleyici") {
+        kamerayiDurdur();
+        izlemeyiBaslat();
+      } else {
+        clearInterval(izlemeTimer);
+      }
+    }
+
+    function sirenSesiCal() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(750, ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(1250, ctx.currentTime + 0.4);
+        osc.frequency.linearRampToValueAtTime(750, ctx.currentTime + 0.8);
+        gain.gain.value = 0.25;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.9);
+      } catch (_) {}
+    }
+
+    async function kamerayiBaslat() {
+      kamerayiDurdur();
+      try {
+        akis = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: arkaKamera ? "environment" : "user", width: { ideal: 640 }, height: { ideal: 360 } },
+          audio: false
+        });
+        const video = document.getElementById("video-kaynak");
+        video.srcObject = akis;
+        document.getElementById("kamera-durum").textContent = "Yayın Aktif";
+        document.getElementById("kamera-log").textContent = "✅ Canlı görüntü Firebase üzerinden izleyici cihazına aktarılıyor.";
+
+        yayinTimer = setInterval(() => kareGonder(false), 750);
+      } catch (err) {
+        document.getElementById("kamera-log").textContent = "❌ Kamera açılamadı: Tarayıcı izinlerini kontrol et (" + err.message + ")";
+      }
+    }
+
+    function kamerayiDurdur() {
+      clearInterval(yayinTimer);
+      if (akis) {
+        akis.getTracks().forEach(t => t.stop());
+        akis = null;
+      }
+      document.getElementById("kamera-durum").textContent = "Kamera Kapalı";
+    }
+
+    function kameraDegistir() {
+      arkaKamera = !arkaKamera;
+      if (akis) kamerayiBaslat();
+    }
+
+    function hareketModuDegistir() {
+      hareketAlgilama = !hareketAlgilama;
+      oncekiKareVeri = null;
+      const btn = document.getElementById("btn-hareket");
+      btn.textContent = hareketAlgilama ? "👁️ Hareket Algılama: Açık" : "👁️ Hareket Algılama: Kapalı";
+      btn.className = hareketAlgilama ? "turuncu" : "gri";
+    }
+
+    function hareketOlc(ctx, w, h) {
+      const veri = ctx.getImageData(0, 0, w, h).data;
+      if (!oncekiKareVeri) {
+        oncekiKareVeri = veri;
+        return false;
+      }
+      let fark = 0;
+      for (let i = 0; i < veri.length; i += 32) {
+        fark += Math.abs(veri[i] - oncekiKareVeri[i]);
+      }
+      oncekiKareVeri = veri;
+      const ortalamaFark = fark / (veri.length / 32);
+      return ortalamaFark > 22;
+    }
+
+    async function kareGonder(yuksekKalite) {
+      const video = document.getElementById("video-kaynak");
+      if (!video || video.readyState < 2) return;
+
+      const tuval = document.getElementById("gizli-tuval");
+      const w = yuksekKalite ? 800 : 420;
+      const h = yuksekKalite ? 450 : 236;
+      tuval.width = w;
+      tuval.height = h;
+      const ctx = tuval.getContext("2d");
+      ctx.drawImage(video, 0, 0, w, h);
+
+      const hareketVar = hareketAlgilama ? hareketOlc(ctx, w, h) : false;
+      const kalite = yuksekKalite ? 0.85 : 0.45;
+      const base64 = tuval.toDataURL("image/jpeg", kalite);
+      const saat = new Date().toTimeString().slice(0, 8);
+
+      document.getElementById("kamera-durum").textContent = `${yuksekKalite ? "📸 HD Kare" : "● Canlı"} • ${saat}`;
+
+      try {
+        await fetch(`${FIREBASE_URL}/canlikamera/${encodeURIComponent(odaKodu)}/yayin.json`, {
+          method: "PUT",
+          body: JSON.stringify({
+            resim: base64,
+            zaman: saat,
+            hareket: hareketVar,
+            hd: yuksekKalite
+          })
+        });
+
+        // İzleyiciden gelen uzaktan komutu kontrol et
+        const kRes = await fetch(`${FIREBASE_URL}/canlikamera/${encodeURIComponent(odaKodu)}/komut.json`);
+        if (kRes.ok) {
+          const komut = await kRes.json();
+          if (komut && komut.id && komut.id !== sonKomutId) {
+            sonKomutId = komut.id;
+            if (komut.tip === "siren") {
+              sirenSesiCal();
+              document.getElementById("kamera-log").textContent = "🚨 İzleyici cihazından uzaktan siren çaldırıldı!";
+            } else if (komut.tip === "foto") {
+              kareGonder(true);
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    async function komutYolla(tip) {
+      try {
+        await fetch(`${FIREBASE_URL}/canlikamera/${encodeURIComponent(odaKodu)}/komut.json`, {
+          method: "PUT",
+          body: JSON.stringify({ tip, id: Date.now() })
+        });
+        document.getElementById("izleyici-log").textContent =
+          tip === "siren" ? "🚨 Kameraya siren komutu gönderildi!" : "📸 Kameradan yüksek kaliteli fotoğraf istendi...";
+      } catch (_) {}
+    }
+
+    function goruntuIndir() {
+      const img = document.getElementById("canli-resim");
+      if (!img.src || !img.src.startsWith("data:image")) return;
+      const a = document.createElement("a");
+      a.href = img.src;
+      a.download = `kamera-${Date.now()}.jpg`;
+      a.click();
+    }
+
+    function izlemeyiBaslat() {
+      clearInterval(izlemeTimer);
+      izlemeTimer = setInterval(async () => {
+        try {
+          const res = await fetch(`${FIREBASE_URL}/canlikamera/${encodeURIComponent(odaKodu)}/yayin.json`);
+          if (!res.ok) return;
+          const veri = await res.json();
+          if (!veri || !veri.resim) return;
+
+          document.getElementById("canli-resim").src = veri.resim;
+          document.getElementById("izleyici-zaman").textContent = `${veri.hd ? "📸 HD Foto" : "● Canlı"} • ${veri.zaman}`;
+
+          const log = document.getElementById("izleyici-log");
+          if (veri.hareket) {
+            log.className = "uyari-bant alarm";
+            log.textContent = `⚠️ HAREKET ALGILANDI! (${veri.zaman})`;
+            sirenSesiCal();
+          } else {
+            log.className = "uyari-bant";
+            log.textContent = `✅ Bağlantı aktif — Son kare saati: ${veri.zaman}`;
+          }
+        } catch (_) {}
+      }, 800);
+    }
+
+    izlemeyiBaslat();
+  </script>
+</body>
+</html>
